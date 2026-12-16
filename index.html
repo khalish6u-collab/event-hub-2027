@@ -318,15 +318,25 @@
     }
 
     function startCountdown() {
+      let lastPoll = 0;
       setInterval(() => {
         if (!lastSyncedISO) return;
         const nextSync = new Date(lastSyncedISO).getTime() + 1 * 60 * 60 * 1000;
         const diff = nextSync - Date.now();
         if (diff <= 0) {
-          document.getElementById('countdownText').textContent = 'Menyemak...';
-          fetchEvents(false);
+          document.getElementById('countdownText').textContent = 'Menunggu giliran GitHub...';
+          if (Date.now() - lastPoll > 60000) {
+            lastPoll = Date.now();
+            fetchEvents(false);
+          }
           return;
         }
+        const h = String(Math.floor(diff / 3600000)).padStart(2, '0');
+        const m = String(Math.floor((diff % 3600000) / 60000)).padStart(2, '0');
+        const s = String(Math.floor((diff % 60000) / 1000)).padStart(2, '0');
+        document.getElementById('countdownText').textContent = `${h}:${m}:${s}`;
+      }, 1000);
+    }
         const h = String(Math.floor(diff / 3600000)).padStart(2, '0');
         const m = String(Math.floor((diff % 3600000) / 60000)).padStart(2, '0');
         const s = String(Math.floor((diff % 60000) / 1000)).padStart(2, '0');
