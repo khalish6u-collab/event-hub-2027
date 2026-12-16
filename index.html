@@ -317,7 +317,7 @@
       });
     }
 
-    function startCountdown() {
+  function startCountdown() {
       let lastPoll = 0;
       setInterval(() => {
         if (!lastSyncedISO) return;
@@ -331,6 +331,12 @@
           }
           return;
         }
+        const h = String(Math.floor(diff / 3600000)).padStart(2, '0');
+        const m = String(Math.floor((diff % 3600000) / 60000)).padStart(2, '0');
+        const s = String(Math.floor((diff % 60000) / 1000)).padStart(2, '0');
+        document.getElementById('countdownText').textContent = `${h}:${m}:${s}`;
+      }, 1000);
+    }
         const h = String(Math.floor(diff / 3600000)).padStart(2, '0');
         const m = String(Math.floor((diff % 3600000) / 60000)).padStart(2, '0');
         const s = String(Math.floor((diff % 60000) / 1000)).padStart(2, '0');
