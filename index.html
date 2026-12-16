@@ -20,7 +20,7 @@
           <span class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-teal-600 text-white font-bold text-sm">27</span>
           <div>
             <h1 class="text-xl font-bold tracking-tight text-slate-900">Event Hub 2027 — Langkawi &amp; Perlis</h1>
-            <p class="text-xs text-slate-500">Direktori Acara Peringkat Negeri &amp; Antarabangsa • Auto-Sync 1 Jam</p>
+            <p class="text-xs text-slate-500">Direktori Acara Peringkat Negeri &amp; Antarabangsa • Auto-Sync 24 Jam</p>
           </div>
         </div>
       </div>
@@ -317,32 +317,16 @@
       });
     }
 
-  function startCountdown() {
-      let lastPoll = 0;
+    function startCountdown() {
       setInterval(() => {
         if (!lastSyncedISO) return;
-        const nextSync = new Date(lastSyncedISO).getTime() + 1 * 60 * 60 * 1000;
+        const nextSync = new Date(lastSyncedISO).getTime() + 24 * 60 * 60 * 1000;
         const diff = nextSync - Date.now();
         if (diff <= 0) {
-          document.getElementById('countdownText').textContent = 'Menunggu giliran GitHub...';
-          if (Date.now() - lastPoll > 60000) {
-            lastPoll = Date.now();
-            fetchEvents(false);
-          }
+          document.getElementById('countdownText').textContent = 'Menyemak...';
+          fetchEvents(false);
           return;
         }
-        const h = String(Math.floor(diff / 3600000)).padStart(2, '0');
-        const m = String(Math.floor((diff % 3600000) / 60000)).padStart(2, '0');
-        const s = String(Math.floor((diff % 60000) / 1000)).padStart(2, '0');
-        document.getElementById('countdownText').textContent = `${h}:${m}:${s}`;
-      }, 1000);
-    }
-        const h = String(Math.floor(diff / 3600000)).padStart(2, '0');
-        const m = String(Math.floor((diff % 3600000) / 60000)).padStart(2, '0');
-        const s = String(Math.floor((diff % 60000) / 1000)).padStart(2, '0');
-        document.getElementById('countdownText').textContent = `${h}:${m}:${s}`;
-      }, 1000);
-    }
         const h = String(Math.floor(diff / 3600000)).padStart(2, '0');
         const m = String(Math.floor((diff % 3600000) / 60000)).padStart(2, '0');
         const s = String(Math.floor((diff % 60000) / 1000)).padStart(2, '0');
