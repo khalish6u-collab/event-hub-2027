@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Event Hub 2027 — Langkawi &amp; Perlis</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .bar-transition { transition: height 0.35s ease, opacity 0.2s ease; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-teal-600 text-white font-bold text-sm">27</span>
+          <div>
+            <h1 class="text-xl font-bold tracking-tight text-slate-900">Event Hub 2027 — Langkawi &amp; Perlis</h1>
+            <p class="text-xs text-slate-500">Direktori Acara Peringkat Negeri &amp; Antarabangsa • Auto-Sync 24 Jam</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <div class="flex items-center gap-2 bg-slate-100 px-3 py-2 rounded-lg text-slate-600">
+          <span class="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span>Sync terakhir: <strong id="lastSyncedText">—</strong></span>
+          <span class="text-slate-300">|</span>
+          <span>Seterusnya: <strong id="countdownText" class="font-mono">24:00:00</strong></span>
+        </div>
+
+        <button id="btnTestReminder" class="px-3 py-2 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 font-medium transition">
+          Uji Popup Reminder
+        </button>
+        <button id="btnSyncNow" class="px-3 py-2 rounded-lg bg-teal-600 text-white hover:bg-teal-700 font-medium transition">
+          Sync Sekarang
+        </button>
+        <button id="btnSettings" class="px-3 py-2 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 font-medium transition">
+          Tetapan
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Status Banner untuk Simulator Tarikh -->
+    <div id="simBanner" class="hidden bg-indigo-50 border border-indigo-200 text-indigo-800 px-4 py-2.5 rounded-xl flex items-center justify-between text-sm">
+      <span>Mod Simulator Tarikh aktif: <strong id="simDateLabel"></strong> (Peringatan 7 hari dikira daripada tarikh ini)</span>
+      <button id="btnClearSim" class="text-xs font-semibold underline hover:text-indigo-950">Kembali ke Tarikh Sebenar</button>
+    </div>
+
+    <!-- Kad KPI Ringkas -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white p-4 rounded-2xl border border-slate-200">
+        <p class="text-xs font-medium text-slate-500">Jumlah Acara 2027</p>
+        <p id="kpiTotal" class="text-3xl font-bold text-slate-900 mt-1">0</p>
+        <p class="text-xs text-slate-400 mt-1">Negeri &amp; Antarabangsa</p>
+      </div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200">
+        <p class="text-xs font-medium text-teal-700">Langkawi</p>
+        <p id="kpiLangkawi" class="text-3xl font-bold text-teal-600 mt-1">0</p>
+        <p class="text-xs text-slate-400 mt-1">Acara di pulau &amp; perairan</p>
+      </div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200">
+        <p class="text-xs font-medium text-indigo-700">Perlis</p>
+        <p id="kpiPerlis" class="text-3xl font-bold text-indigo-600 mt-1">0</p>
+        <p class="text-xs text-slate-400 mt-1">Acara seluruh negeri</p>
+      </div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200">
+        <p class="text-xs font-medium text-slate-500">Antarabangsa / Negeri</p>
+        <p id="kpiLevels" class="text-3xl font-bold text-slate-900 mt-1">0 / 0</p>
+        <p class="text-xs text-slate-400 mt-1">Pecahan skala acara</p>
+      </div>
+    </section>
+
+    <!-- Analisis Bulanan -->
+    <section class="bg-white p-5 rounded-2xl border border-slate-200">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Analisis Bulanan 2027 (Jan – Dis)</h2>
+          <p class="text-xs text-slate-500">Klik mana-mana bulan pada graf untuk menapis senarai acara di bawah.</p>
+        </div>
+        <div class="flex items-center gap-3 text-xs">
+          <span class="flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-teal-500"></span>Langkawi</span>
+          <span class="flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-indigo-500"></span>Perlis</span>
+          <div class="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50">
+            <button id="tabChart" class="px-2.5 py-1 rounded-md bg-white shadow-sm font-medium text-slate-800">Graf</button>
+            <button id="tabTable" class="px-2.5 py-1 rounded-md text-slate-500 hover:text-slate-800">Jadual</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Paparan Graf Bar Bertindih -->
+      <div id="monthlyChartView" class="grid grid-cols-12 gap-2 sm:gap-3 items-end h-48 pt-4"></div>
+
+      <!-- Paparan Jadual Ringkasan Bulanan -->
+      <div id="monthlyTableView" class="hidden overflow-x-auto">
+        <table class="w-full text-sm text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-200 text-xs text-slate-500 uppercase">
+              <th class="py-2 px-3">Bulan</th>
+              <th class="py-2 px-3 text-center">Langkawi</th>
+              <th class="py-2 px-3 text-center">Perlis</th>
+              <th class="py-2 px-3 text-center">Antarabangsa</th>
+              <th class="py-2 px-3 text-center">Negeri</th>
+              <th class="py-2 px-3 text-center">Jumlah</th>
+            </tr>
+          </thead>
+          <tbody id="monthlyTableBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Penapis Acara -->
+    <section class="bg-white p-4 rounded-2xl border border-slate-200 flex flex-col md:flex-row gap-3 items-stretch md:items-center">
+      <input
+        id="searchInput"
+        type="text"
+        placeholder="Cari nama acara, tempat, atau kategori (cth: LIMA, Harumanis, Maraton)..."
+        class="flex-1 px-3.5 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500"
+      />
+      <div class="flex flex-wrap gap-2">
+        <select id="filterRegion" class="px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white">
+          <option value="ALL">Semua Lokasi</option>
+          <option value="Langkawi">Langkawi</option>
+          <option value="Perlis">Perlis</option>
+        </select>
+        <select id="filterLevel" class="px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white">
+          <option value="ALL">Semua Peringkat</option>
+          <option value="Antarabangsa">Antarabangsa</option>
+          <option value="Negeri">Negeri</option>
+        </select>
+        <select id="filterMonth" class="px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white">
+          <option value="ALL">Semua Bulan</option>
+        </select>
+        <button id="btnResetFilters" class="px-3 py-2 text-sm rounded-xl text-slate-600 bg-slate-100 hover:bg-slate-200 font-medium">
+          Set Semula
+        </button>
+      </div>
+    </section>
+
+    <!-- Senarai Acara -->
+    <section>
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-base font-bold text-slate-900">Senarai Acara 2027 (<span id="shownCount">0</span>)</h2>
+        <span class="text-xs text-slate-500">Peringatan aktif secara lalai: 7 hari sebelum tarikh acara</span>
+      </div>
+      <div id="eventsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      <div id="emptyState" class="hidden text-center py-12 bg-white rounded-2xl border border-slate-200 text-slate-500 text-sm">
+        Tiada acara ditemui mengikut tapisan semasa.
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal Detail Acara -->
+  <div id="detailModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div id="detailBadges" class="flex flex-wrap gap-1.5"></div>
+        <button onclick="closeModal('detailModal')" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
+      </div>
+      <h3 id="detailTitle" class="text-lg font-bold text-slate-900"></h3>
+      <div class="space-y-2 text-sm text-slate-600 bg-slate-50 p-3.5 rounded-xl">
+        <p><strong>Tarikh &amp; Hari:</strong> <span id="detailDate"></span></p>
+        <p><strong>Tempat:</strong> <span id="detailVenue"></span></p>
+        <p><strong>Kategori:</strong> <span id="detailCategory"></span></p>
+        <p><strong>Status &amp; Sumber:</strong> <span id="detailSource"></span></p>
+      </div>
+      <p id="detailDesc" class="text-sm text-slate-700 leading-relaxed"></p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="detailIcsBtn" class="px-4 py-2 text-sm rounded-xl bg-teal-600 text-white hover:bg-teal-700 font-medium">
+          Muat Turun Kalendar (.ics)
+        </button>
+        <button onclick="closeModal('detailModal')" class="px-4 py-2 text-sm rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 font-medium">
+          Tutup
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Popup Reminder 7 Hari -->
+  <div id="reminderModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl space-y-4 border-t-4 border-amber-500">
+      <div class="flex items-start justify-between">
+        <div>
+          <span class="text-xs font-semibold uppercase tracking-wider text-amber-600">Peringatan Automatik 7 Hari</span>
+          <h3 class="text-lg font-bold text-slate-900 mt-0.5">Acara Akan Datang Minggu Ini</h3>
+        </div>
+        <button onclick="closeModal('reminderModal')" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
+      </div>
+      <div id="reminderList" class="space-y-2.5 max-h-80 overflow-y-auto"></div>
+      <div class="flex justify-between items-center pt-2 text-xs text-slate-500">
+        <span id="reminderRefDate"></span>
+        <button onclick="closeModal('reminderModal')" class="px-4 py-2 text-sm rounded-xl bg-slate-900 text-white hover:bg-slate-800 font-medium">
+          Faham
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Tetapan & Simulator Tarikh -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Tetapan Reminder &amp; Auto-Sync</h3>
+        <button onclick="closeModal('settingsModal')" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
+      </div>
+
+      <div class="space-y-1.5">
+        <label class="block text-xs font-semibold text-slate-700">Simulator Tarikh (Uji Popup 7 Hari)</label>
+        <input id="simDateInput" type="date" min="2027-01-01" max="2027-12-31" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200" />
+        <p class="text-xs text-slate-500">Contoh: Pilih <strong>2027-05-11</strong> untuk melihat popup peringatan 7 hari bagi LIMA '27 dan Keputeraan Raja Perlis.</p>
+      </div>
+
+      <div class="space-y-1.5">
+        <label class="block text-xs font-semibold text-slate-700">URL Suapan JSON (Lalainya GitHub Pages)</label>
+        <input id="feedUrlInput" type="text" value="./events-2027.json" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 font-mono" />
+      </div>
+
+      <div class="flex items-center justify-between pt-1">
+        <span class="text-xs text-slate-600">Notifikasi Pelayar (*Browser Alert*)</span>
+        <button id="btnEnableNotif" class="px-3 py-1.5 text-xs rounded-lg bg-slate-100 hover:bg-slate-200 font-medium text-slate-700">
+          Aktifkan Notifikasi
+        </button>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+        <button onclick="closeModal('settingsModal')" class="px-4 py-2 text-sm rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200">Batal</button>
+        <button id="btnSaveSettings" class="px-4 py-2 text-sm rounded-xl bg-teal-600 text-white hover:bg-teal-700 font-medium">Simpan &amp; Uji</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Status -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs px-4 py-3 rounded-xl shadow-lg"></div>
+
+  <script>
+    const MONTHS_MS = ['Januari','Februari','Mac','April','Mei','Jun','Julai','Ogos','September','Oktober','November','Disember'];
+    const MONTHS_SHORT = ['Jan','Feb','Mac','Apr','Mei','Jun','Jul','Ogo','Sep','Okt','Nov','Dis'];
+    const DAYS_MS = ['Ahad','Isnin','Selasa','Rabu','Khamis','Jumaat','Sabtu'];
+
+    let allEvents = [];
+    let lastSyncedISO = null;
+    let feedUrl = localStorage.getItem('eh27_feedUrl') || './events-2027.json';
+    let disabledReminders = JSON.parse(localStorage.getItem('eh27_disabledReminders') || '{}');
+    let simDate = localStorage.getItem('eh27_simDate') || '';
+
+    function parseLocalDate(iso) {
+      const [y, m, d] = iso.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function formatFullDateRange(startISO, endISO) {
+      const s = parseLocalDate(startISO);
+      const e = parseLocalDate(endISO || startISO);
+      const sText = `${DAYS_MS[s.getDay()]}, ${s.getDate()} ${MONTHS_MS[s.getMonth()]} ${s.getFullYear()}`;
+      if (startISO === endISO || !endISO) return sText;
+      const eText = `${DAYS_MS[e.getDay()]}, ${e.getDate()} ${MONTHS_MS[e.getMonth()]} ${e.getFullYear()}`;
+      return `${sText} – ${eText}`;
+    }
+
+    function getReferenceDate() {
+      if (simDate) return parseLocalDate(simDate);
+      const now = new Date();
+      return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+    function populateMonthDropdown() {
+      const sel = document.getElementById('filterMonth');
+      MONTHS_MS.forEach((m, i) => {
+        const opt = document.createElement('option');
+        opt.value = String(i);
+        opt.textContent = m;
+        sel.appendChild(opt);
+      });
+    }
+
+    async function fetchEvents(manual = false) {
+      try {
+        const sep = feedUrl.includes('?') ? '&' : '?';
+        const res = await fetch(`${feedUrl}${sep}t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) throw new Error('Gagal memuatkan JSON');
+        const data = await res.json();
+        allEvents = (data.events || []).sort((a, b) => a.startDate.localeCompare(b.startDate));
+        lastSyncedISO = data.lastSynced || new Date().toISOString();
+        updateSyncMeta();
+        renderAll();
+        if (manual) showToast(`Sync berjaya: ${allEvents.length} acara 2027 dimuatkan.`);
+        checkSevenDayReminders(false);
+      } catch (err) {
+        showToast('Tidak dapat membaca events-2027.json. Pastikan fail dihoskan di GitHub Pages atau pelayan web.');
+        console.error(err);
+      }
+    }
+
+    function updateSyncMeta() {
+      if (!lastSyncedISO) return;
+      const d = new Date(lastSyncedISO);
+      document.getElementById('lastSyncedText').textContent = d.toLocaleString('ms-MY', {
+        day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
+      });
+    }
+
+    function startCountdown() {
+      setInterval(() => {
+        if (!lastSyncedISO) return;
+        const nextSync = new Date(lastSyncedISO).getTime() + 24 * 60 * 60 * 1000;
+        const diff = nextSync - Date.now();
+        if (diff <= 0) {
+          document.getElementById('countdownText').textContent = 'Menyemak...';
+          fetchEvents(false);
+          return;
+        }
+        const h = String(Math.floor(diff / 3600000)).padStart(2, '0');
+        const m = String(Math.floor((diff % 3600000) / 60000)).padStart(2, '0');
+        const s = String(Math.floor((diff % 60000) / 1000)).padStart(2, '0');
+        document.getElementById('countdownText').textContent = `${h}:${m}:${s}`;
+      }, 1000);
+    }
+
+    function renderKPIs() {
+      const langkawi = allEvents.filter(e => e.region === 'Langkawi').length;
+      const perlis = allEvents.filter(e => e.region === 'Perlis').length;
+      const intl = allEvents.filter(e => e.level === 'Antarabangsa').length;
+      const state = allEvents.filter(e => e.level === 'Negeri').length;
+
+      document.getElementById('kpiTotal').textContent = allEvents.length;
+      document.getElementById('kpiLangkawi').textContent = langkawi;
+      document.getElementById('kpiPerlis').textContent = perlis;
+      document.getElementById('kpiLevels').textContent = `${intl} / ${state}`;
+    }
+
+    function renderMonthlyAnalysis() {
+      const stats = Array.from({ length: 12 }, () => ({ langkawi: 0, perlis: 0, intl: 0, state: 0, total: 0 }));
+      allEvents.forEach(ev => {
+        const m = parseLocalDate(ev.startDate).getMonth();
+        if (ev.region === 'Langkawi') stats[m].langkawi++;
+        else stats[m].perlis++;
+        if (ev.level === 'Antarabangsa') stats[m].intl++;
+        else stats[m].state++;
+        stats[m].total++;
+      });
+
+      const maxTotal = Math.max(1, ...stats.map(s => s.total));
+      const activeMonth = document.getElementById('filterMonth').value;
+
+      const chartEl = document.getElementById('monthlyChartView');
+      chartEl.innerHTML = stats.map((s, idx) => {
+        const lHeight = Math.round((s.langkawi / maxTotal) * 120);
+        const pHeight = Math.round((s.perlis / maxTotal) * 120);
+        const isSelected = activeMonth === String(idx);
+        const ringClass = isSelected ? 'ring-2 ring-slate-900 bg-slate-100' : 'hover:bg-slate-50';
+
+        return `
+          <button onclick="selectMonthFromChart(${idx})" class="flex flex-col items-center justify-end h-full p-1 rounded-xl transition ${ringClass}" title="${MONTHS_MS[idx]}: ${s.total} acara (${s.langkawi} Langkawi, ${s.perlis} Perlis)">
+            <span class="text-xs font-bold text-slate-700 mb-1">${s.total}</span>
+            <div class="w-full max-w-[34px] flex flex-col justify-end rounded-t-lg overflow-hidden bg-slate-100">
+              <div class="bg-indigo-500 bar-transition" style="height:${pHeight}px"></div>
+              <div class="bg-teal-500 bar-transition" style="height:${lHeight}px"></div>
+            </div>
+            <span class="text-[11px] font-medium text-slate-500 mt-2">${MONTHS_SHORT[idx]}</span>
+          </button>
+        `;
+      }).join('');
+
+      const tableBody = document.getElementById('monthlyTableBody');
+      tableBody.innerHTML = stats.map((s, idx) => `
+        <tr onclick="selectMonthFromChart(${idx})" class="cursor-pointer hover:bg-slate-50">
+          <td class="py-2 px-3 font-medium text-slate-800">${MONTHS_MS[idx]} 2027</td>
+          <td class="py-2 px-3 text-center text-teal-700 font-semibold">${s.langkawi}</td>
+          <td class="py-2 px-3 text-center text-indigo-700 font-semibold">${s.perlis}</td>
+          <td class="py-2 px-3 text-center text-blue-700">${s.intl}</td>
+          <td class="py-2 px-3 text-center text-amber-700">${s.state}</td>
+          <td class="py-2 px-3 text-center font-bold text-slate-900">${s.total}</td>
+        </tr>
+      `).join('');
+    }
+
+    function selectMonthFromChart(monthIdx) {
+      const sel = document.getElementById('filterMonth');
+      sel.value = sel.value === String(monthIdx) ? 'ALL' : String(monthIdx);
+      renderMonthlyAnalysis();
+      renderEvents();
+    }
+
+    function renderEvents() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const region = document.getElementById('filterRegion').value;
+      const level = document.getElementById('filterLevel').value;
+      const month = document.getElementById('filterMonth').value;
+
+      const filtered = allEvents.filter(ev => {
+        if (region !== 'ALL' && ev.region !== region) return false;
+        if (level !== 'ALL' && ev.level !== level) return false;
+        if (month !== 'ALL' && String(parseLocalDate(ev.startDate).getMonth()) !== month) return false;
+        if (q) {
+          const hay = `${ev.title} ${ev.venue} ${ev.category} ${ev.description}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      document.getElementById('shownCount').textContent = filtered.length;
+      const grid = document.getElementById('eventsGrid');
+      const empty = document.getElementById('emptyState');
+
+      if (!filtered.length) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+
+      empty.classList.add('hidden');
+      grid.innerHTML = filtered.map(ev => {
+        const regionBadge = ev.region === 'Langkawi'
+          ? 'bg-teal-50 text-teal-700 border-teal-200'
+          : 'bg-indigo-50 text-indigo-700 border-indigo-200';
+        const levelBadge = ev.level === 'Antarabangsa'
+          ? 'bg-blue-50 text-blue-700 border-blue-200'
+          : 'bg-amber-50 text-amber-800 border-amber-200';
+        const isRemOn = !disabledReminders[ev.id];
+
+        return `
+          <article class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col justify-between hover:shadow-md transition">
+            <div>
+              <div class="flex flex-wrap items-center gap-1.5 mb-2.5">
+                <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md border ${regionBadge}">${ev.region}</span>
+                <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md border ${levelBadge}">${ev.level}</span>
+                ${ev.isNew ? '<span class="px-2 py-0.5 text-[11px] font-bold rounded-md bg-emerald-600 text-white">BARU DISYNC</span>' : ''}
+                <span class="ml-auto text-[11px] text-slate-400">${ev.status}</span>
+              </div>
+
+              <h3 class="font-bold text-slate-900 text-sm leading-snug mb-2">${ev.title}</h3>
+
+              <div class="space-y-1 text-xs text-slate-600 mb-3">
+                <p><strong>Tarikh:</strong> ${formatFullDateRange(ev.startDate, ev.endDate)}</p>
+                <p><strong>Tempat:</strong> ${ev.venue}</p>
+                <p><strong>Kategori:</strong> ${ev.category}</p>
+              </div>
+            </div>
+
+            <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+              <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer select-none">
+                <input type="checkbox" ${isRemOn ? 'checked' : ''} onchange="toggleReminder('${ev.id}', this.checked)" class="rounded text-teal-600 focus:ring-teal-500" />
+                <span>Reminder 7h</span>
+              </label>
+
+              <div class="flex items-center gap-1.5">
+                <button onclick="showEventDetail('${ev.id}')" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700">Detail</button>
+                <button onclick="downloadICS('${ev.id}')" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200">.ics</button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function toggleReminder(id, enabled) {
+      if (enabled) delete disabledReminders[id];
+      else disabledReminders[id] = true;
+      localStorage.setItem('eh27_disabledReminders', JSON.stringify(disabledReminders));
+      showToast(enabled ? 'Peringatan 7 hari diaktifkan.' : 'Peringatan acara dimatikan.');
+    }
+
+    function showEventDetail(id) {
+      const ev = allEvents.find(e => e.id === id);
+      if (!ev) return;
+      document.getElementById('detailBadges').innerHTML = `
+        <span class="px-2.5 py-0.5 text-xs font-semibold rounded-md bg-slate-100 text-slate-700">${ev.region}</span>
+        <span class="px-2.5 py-0.5 text-xs font-semibold rounded-md bg-blue-50 text-blue-700">${ev.level}</span>
+      `;
+      document.getElementById('detailTitle').textContent = ev.title;
+      document.getElementById('detailDate').textContent = formatFullDateRange(ev.startDate, ev.endDate);
+      document.getElementById('detailVenue').textContent = ev.venue;
+      document.getElementById('detailCategory').textContent = ev.category;
+      document.getElementById('detailSource').textContent = `${ev.status} • ${ev.source || 'Sumber rasmi'}`;
+      document.getElementById('detailDesc').textContent = ev.description || 'Tiada penerangan tambahan.';
+      document.getElementById('detailIcsBtn').onclick = () => downloadICS(ev.id);
+      openModal('detailModal');
+    }
+
+    function downloadICS(id) {
+      const ev = allEvents.find(e => e.id === id);
+      if (!ev) return;
+      const start = ev.startDate.replace(/-/g, '');
+      const endObj = parseLocalDate(ev.endDate || ev.startDate);
+      endObj.setDate(endObj.getDate() + 1);
+      const end = `${endObj.getFullYear()}${String(endObj.getMonth() + 1).padStart(2, '0')}${String(endObj.getDate()).padStart(2, '0')}`;
+
+      const ics = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//Event Hub 2027//Langkawi Perlis//MS',
+        'BEGIN:VEVENT',
+        `UID:${ev.id}@eventhub2027`,
+        `DTSTART;VALUE=DATE:${start}`,
+        `DTEND;VALUE=DATE:${end}`,
+        `SUMMARY:${ev.title}`,
+        `LOCATION:${ev.venue}`,
+        `DESCRIPTION:${(ev.description || '').replace(/\n/g, ' ')}`,
+        'BEGIN:VALARM',
+        'TRIGGER:-P7D',
+        'ACTION:DISPLAY',
+        `DESCRIPTION:Peringatan 7 hari sebelum ${ev.title}`,
+        'END:VALARM',
+        'END:VEVENT',
+        'END:VCALENDAR'
+      ].join('\r\n');
+
+      const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${ev.id}.ics`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    function checkSevenDayReminders(forceOpen = false) {
+      const ref = getReferenceDate();
+      const upcoming = allEvents.filter(ev => {
+        if (disabledReminders[ev.id]) return false;
+        const start = parseLocalDate(ev.startDate);
+        const diffDays = Math.round((start - ref) / 86400000);
+        return diffDays >= 0 && diffDays <= 7;
+      });
+
+      const listEl = document.getElementById('reminderList');
+      document.getElementById('reminderRefDate').textContent =
+        `Tarikh rujukan: ${ref.getDate()} ${MONTHS_MS[ref.getMonth()]} ${ref.getFullYear()}`;
+
+      if (upcoming.length > 0) {
+        listEl.innerHTML = upcoming.map(ev => {
+          const days = Math.round((parseLocalDate(ev.startDate) - ref) / 86400000);
+          const badge = days === 0 ? 'Hari Ini' : `${days} hari lagi`;
+          return `
+            <div class="p-3 rounded-xl bg-amber-50 border border-amber-200">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-bold text-sm text-slate-900">${ev.title}</span>
+                <span class="px-2 py-0.5 text-xs font-bold rounded-full bg-amber-500 text-white shrink-0">${badge}</span>
+              </div>
+              <p class="text-xs text-slate-700 mt-1">${formatFullDateRange(ev.startDate, ev.endDate)}</p>
+              <p class="text-xs text-slate-500">${ev.venue}</p>
+            </div>
+          `;
+        }).join('');
+        openModal('reminderModal');
+
+        if ('Notification' in window && Notification.permission === 'granted') {
+          new Notification('Peringatan Acara 2027 (7 Hari)', {
+            body: `${upcoming.length} acara bakal berlangsung minggu ini: ${upcoming[0].title}`
+          });
+        }
+      } else if (forceOpen) {
+        listEl.innerHTML = `
+          <div class="p-4 rounded-xl bg-slate-50 text-sm text-slate-600 text-center">
+            Tiada acara aktif dalam tempoh 7 hari daripada tarikh rujukan semasa.
+            <br><span class="text-xs text-slate-500">Cuba tetapkan Simulator Tarikh kepada <strong>2027-05-11</strong> di dalam menu Tetapan untuk menguji peringatan LIMA '27.</span>
+          </div>
+        `;
+        openModal('reminderModal');
+      }
+    }
+
+    function updateSimBanner() {
+      const banner = document.getElementById('simBanner');
+      if (simDate) {
+        const d = parseLocalDate(simDate);
+        document.getElementById('simDateLabel').textContent = `${DAYS_MS[d.getDay()]}, ${d.getDate()} ${MONTHS_MS[d.getMonth()]} ${d.getFullYear()}`;
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    function renderAll() {
+      updateSimBanner();
+      renderKPIs();
+      renderMonthlyAnalysis();
+      renderEvents();
+    }
+
+    // Event Listeners
+    document.getElementById('searchInput').addEventListener('input', renderEvents);
+    document.getElementById('filterRegion').addEventListener('change', renderEvents);
+    document.getElementById('filterLevel').addEventListener('change', renderEvents);
+    document.getElementById('filterMonth').addEventListener('change', () => { renderMonthlyAnalysis(); renderEvents(); });
+
+    document.getElementById('btnResetFilters').addEventListener('click', () => {
+      document.getElementById('searchInput').value = '';
+      document.getElementById('filterRegion').value = 'ALL';
+      document.getElementById('filterLevel').value = 'ALL';
+      document.getElementById('filterMonth').value = 'ALL';
+      renderMonthlyAnalysis();
+      renderEvents();
+    });
+
+    document.getElementById('tabChart').addEventListener('click', () => {
+      document.getElementById('monthlyChartView').classList.remove('hidden');
+      document.getElementById('monthlyTableView').classList.add('hidden');
+      document.getElementById('tabChart').className = 'px-2.5 py-1 rounded-md bg-white shadow-sm font-medium text-slate-800';
+      document.getElementById('tabTable').className = 'px-2.5 py-1 rounded-md text-slate-500 hover:text-slate-800';
+    });
+
+    document.getElementById('tabTable').addEventListener('click', () => {
+      document.getElementById('monthlyChartView').classList.add('hidden');
+      document.getElementById('monthlyTableView').classList.remove('hidden');
+      document.getElementById('tabTable').className = 'px-2.5 py-1 rounded-md bg-white shadow-sm font-medium text-slate-800';
+      document.getElementById('tabChart').className = 'px-2.5 py-1 rounded-md text-slate-500 hover:text-slate-800';
+    });
+
+    document.getElementById('btnSyncNow').addEventListener('click', () => fetchEvents(true));
+    document.getElementById('btnTestReminder').addEventListener('click', () => checkSevenDayReminders(true));
+
+    document.getElementById('btnSettings').addEventListener('click', () => {
+      document.getElementById('simDateInput').value = simDate;
+      document.getElementById('feedUrlInput').value = feedUrl;
+      openModal('settingsModal');
+    });
+
+    document.getElementById('btnSaveSettings').addEventListener('click', () => {
+      simDate = document.getElementById('simDateInput').value;
+      feedUrl = document.getElementById('feedUrlInput').value.trim() || './events-2027.json';
+      localStorage.setItem('eh27_simDate', simDate);
+      localStorage.setItem('eh27_feedUrl', feedUrl);
+      closeModal('settingsModal');
+      updateSimBanner();
+      fetchEvents(false).then(() => checkSevenDayReminders(true));
+    });
+
+    document.getElementById('btnClearSim').addEventListener('click', () => {
+      simDate = '';
+      localStorage.removeItem('eh27_simDate');
+      updateSimBanner();
+      showToast('Kembali menggunakan tarikh sebenar.');
+    });
+
+    document.getElementById('btnEnableNotif').addEventListener('click', async () => {
+      if (!('Notification' in window)) return showToast('Pelayar ini tidak menyokong notifikasi.');
+      const perm = await Notification.requestPermission();
+      showToast(perm === 'granted' ? 'Notifikasi pelayar diaktifkan.' : 'Notifikasi tidak dibenarkan.');
+    });
+
+    // Mula aplikasi
+    populateMonthDropdown();
+    fetchEvents(false);
+    startCountdown();
+  </script>
+</body>
+</html>
