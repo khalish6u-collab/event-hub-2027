@@ -7,8 +7,12 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 
 DATA_FILE = "events-2027.json"
-MODEL = "gemini-2.5-flash"
-API_URL = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent"
+BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
+FALLBACK_MODELS = [
+    "gemini-flash-latest",
+    "gemini-2.5-flash",
+    "gemini-2.0-flash",
+]
 
 
 def normalize_text(text: str) -> str:
@@ -41,6 +45,46 @@ def extract_json_payload(raw_text: str) -> dict:
         if brace_match:
             cleaned = brace_match.group(1)
     return json.loads(cleaned)
+
+
+def discover_flash_models(api_key: str) -> list:
+    url = f"{BASE_URL}/models?key={api_key}"
+    req = urllib.request.Request(url, method="GET")
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+    except Exception as exc:
+        print(f"Info: Gagal menyemak senarai model ({exc}), guna senarai sandaran.")
+        return FALLBACK_MODELS
+
+    found = []
+    for m in body.get("models", []):
+        methods = m.get("supportedGenerationMethods", [])
+        if "generateContent" not in methods:
+            continue
+        short_name = m.get("name", "").replace("models/", "").strip()
+        low = short_name.lower()
+        if (
+            "gemini" in low
+            and "flash" in low
+            and not any(x in low for x in ("tts", "image", "audio", "live", "embedding", "vision"))
+        ):
+            found.append(short_name)
+
+    if not found:
+        return FALLBACK_MODELS
+
+    def sort_key(model_name: str):
+        low = model_name.lower()
+        is_latest = 0 if low == "gemini-flash-latest" else 1
+        is_lite = 1 if "lite" in low else 0
+        is_preview = 1 if ("preview" in low or "exp" in low) else 0
+        ver_match = re.search(r"gemini-(\d+(?:\.\d+)?)-flash", low)
+        ver = float(ver_match.group(1)) if ver_match else 0.0
+        return (is_latest, is_lite, is_preview, -ver, model_name)
+
+    found.sort(key=sort_key)
+    return found[:5]
 
 
 def call_gemini_search(api_key: str, existing_events: list) -> dict:
@@ -106,23 +150,40 @@ Pulangkan HANYA JSON sah tanpa teks tambahan mengikut struktur tepat ini:
         "generationConfig": {"temperature": 0.1},
     }
 
-    req = urllib.request.Request(
-        f"{API_URL}?key={api_key}",
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
+    models_to_try = discover_flash_models(api_key)
+    last_error = None
 
-    with urllib.request.urlopen(req, timeout=90) as resp:
-        body = json.loads(resp.read().decode("utf-8"))
+    for model_name in models_to_try:
+        api_url = f"{BASE_URL}/models/{model_name}:generateContent?key={api_key}"
+        req = urllib.request.Request(
+            api_url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=90) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+            candidates = body.get("candidates", [])
+            if not candidates:
+                print(f"Model digunakan: {model_name} (tiada calon jawapan).")
+                return {"new_events": [], "date_updates": []}
+            parts = candidates[0].get("content", {}).get("parts", [])
+            text = "\n".join(p.get("text", "") for p in parts if "text" in p)
+            parsed = extract_json_payload(text)
+            print(f"Model digunakan: {model_name}")
+            return parsed
+        except urllib.error.HTTPError as exc:
+            err_body = exc.read().decode("utf-8", errors="ignore")
+            last_error = f"{model_name} -> HTTP {exc.code}: {err_body[:300]}"
+            print(f"Cuba model seterusnya kerana gagal ({last_error})")
+            continue
+        except (urllib.error.URLError, json.JSONDecodeError, KeyError, TimeoutError) as exc:
+            last_error = f"{model_name} -> {exc}"
+            print(f"Cuba model seterusnya kerana ralat ({last_error})")
+            continue
 
-    candidates = body.get("candidates", [])
-    if not candidates:
-        return {"new_events": [], "date_updates": []}
-
-    parts = candidates[0].get("content", {}).get("parts", [])
-    text = "\n".join(p.get("text", "") for p in parts if "text" in p)
-    return extract_json_payload(text)
+    raise RuntimeError(f"Semua model gagal dihubungi. Ralat terakhir: {last_error}")
 
 
 def is_valid_2027_date(date_str: str) -> bool:
@@ -136,7 +197,7 @@ def is_valid_2027_date(date_str: str) -> bool:
 
 
 def main() -> int:
-    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip().strip('"').strip("'")
     if not api_key:
         print("RALAT: GEMINI_API_KEY tidak ditemui dalam GitHub Secrets.", file=sys.stderr)
         return 1
@@ -146,7 +207,6 @@ def main() -> int:
     now = datetime.now(timezone.utc)
     now_iso = now.strftime("%Y-%m-%dT%H:%M:%SZ")
 
-    # Padam lencana BARU DISYNC jika sudah melebihi 7 hari
     for ev in events:
         if ev.get("isNew") and ev.get("syncedAt"):
             try:
@@ -158,19 +218,16 @@ def main() -> int:
 
     try:
         result = call_gemini_search(api_key, events)
-    except (urllib.error.URLError, json.JSONDecodeError, KeyError, TimeoutError) as exc:
-        print(f"Amaran: Imbasan API gagal pada kitaran ini ({exc}). Data sedia ada dikekalkan.")
-        return 0
+    except Exception as exc:
+        print(f"RALAT SYNC: {exc}", file=sys.stderr)
+        return 1
 
     existing_ids = {e["id"] for e in events}
-    existing_keys = {
-        (normalize_text(e["title"]), e["startDate"][:7]) for e in events
-    }
+    existing_keys = {(normalize_text(e["title"]), e["startDate"][:7]) for e in events}
 
     added_count = 0
     updated_count = 0
 
-    # 1. Proses kemas kini tarikh rasmi acara sedia ada
     events_by_id = {e["id"]: e for e in events}
     for upd in result.get("date_updates", []):
         ev_id = upd.get("id")
@@ -192,7 +249,6 @@ def main() -> int:
                 target["syncedAt"] = now_iso
                 updated_count += 1
 
-    # 2. Proses penambahan acara baru 2027
     for item in result.get("new_events", []):
         title = str(item.get("title", "")).strip()
         start = str(item.get("startDate", "")).strip()
